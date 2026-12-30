@@ -1,0 +1,78 @@
+{
+  "entities": {
+    "CustomWord": {
+      "title": "CustomWord",
+      "description": "User-defined keyword and reply pair prioritized before Gemini AI responses.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning user."
+        },
+        "keyword": {
+          "type": "string",
+          "description": "Trigger keyword or phrase (1 to 160 characters)."
+        },
+        "reply": {
+          "type": "string",
+          "description": "Exact custom response text (1 to 2000 characters)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "keyword", "reply", "createdAt", "updatedAt"]
+    },
+    "ChatMessageRecord": {
+      "title": "ChatMessageRecord",
+      "description": "Single conversation message persisted per user in estick ia.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning user."
+        },
+        "sender": {
+          "type": "string",
+          "enum": ["USER", "BOT"],
+          "description": "Author role of the message."
+        },
+        "text": {
+          "type": "string",
+          "description": "Message body text (1 to 8000 characters)."
+        },
+        "customReply": {
+          "type": "boolean",
+          "description": "True if this bot reply came from a user custom word rule."
+        },
+        "errorState": {
+          "type": "boolean",
+          "description": "True if this bot entry represents an error notice."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "sender", "text", "customReply", "errorState", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/custom_words/{wordId}": {
+      "schema": { "$ref": "#/entities/CustomWord" },
+      "description": "Per-user custom keyword-reply rules synced across devices."
+    },
+    "/users/{userId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessageRecord" },
+      "description": "Per-user chat message history synced across devices."
+    }
+  }
+}

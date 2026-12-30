@@ -1,0 +1,6 @@
+{
+  "name": "estick ia",
+  "description": "Asistente de IA conversacional con respuestas personalizadas, creado por Stickman azul y gémini.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,101 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable hardened helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Entity validation blueprints
+    function isValidCustomWord(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.keyword is string &&
+             data.keyword.size() >= 1 &&
+             data.keyword.size() <= 160 &&
+             data.reply is string &&
+             data.reply.size() >= 1 &&
+             data.reply.size() <= 2000 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidChatMessage(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.sender is string &&
+             data.sender in ['USER', 'BOT'] &&
+             data.text is string &&
+             data.text.size() >= 1 &&
+             data.text.size() <= 8000 &&
+             data.customReply is bool &&
+             data.errorState is bool &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time;
+    }
+
+    // User-scoped custom words: /users/{userId}/custom_words/{wordId}
+    match /users/{userId}/custom_words/{wordId} {
+      allow get: if isOwner(userId) && isValidId(wordId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(wordId) &&
+                       incoming().keys().hasAll(['userId', 'keyword', 'reply', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'keyword', 'reply', 'createdAt', 'updatedAt']) &&
+                       isValidCustomWord(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(wordId) &&
+                       isValidCustomWord(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['keyword', 'reply', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(wordId);
+    }
+
+    // User-scoped chat history: /users/{userId}/messages/{messageId}
+    match /users/{userId}/messages/{messageId} {
+      allow get: if isOwner(userId) && isValidId(messageId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(messageId) &&
+                       incoming().keys().hasAll(['userId', 'sender', 'text', 'customReply', 'errorState', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'sender', 'text', 'customReply', 'errorState', 'createdAt']) &&
+                       isValidChatMessage(incoming(), userId);
+
+      // Chat messages are immutable once written; users can delete or clear chat.
+      allow update: if false;
+
+      allow delete: if isOwner(userId) && isValidId(messageId);
+    }
+  }
+}
