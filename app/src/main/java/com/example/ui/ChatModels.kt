@@ -11,6 +11,15 @@ enum class MessageSender {
     BOT
 }
 
+enum class ChatMode {
+    CHAT,
+    IMAGE,
+    VIDEO
+}
+
+const val MEDIA_TYPE_IMAGE = "IMAGE"
+const val MEDIA_TYPE_VIDEO = "VIDEO"
+
 data class ChatMessage(
     val id: String,
     val sender: MessageSender,
@@ -18,7 +27,9 @@ data class ChatMessage(
     val timestamp: String,
     val customReply: Boolean = false,
     val errorState: Boolean = false,
-    val retryPrompt: String? = null
+    val retryPrompt: String? = null,
+    val mediaType: String? = null,
+    val mediaPath: String? = null
 )
 
 enum class ToastType {
@@ -46,5 +57,15 @@ data class ChatUiStrings(
     val syncError: String,
     val emptyError: String,
     val timeoutError: String,
-    val connectionError: String
+    val connectionError: String,
+    val imageGenerating: String,
+    val imageSuccess: String,
+    val imageEmptyError: String,
+    val imageTimeoutError: String,
+    val videoMissingKey: String,
+    val videoSuccess: String,
+    val veoKeySaved: String,
+    val veoKeyDeleted: String,
+    val mediaSavedGallery: String,
+    val mediaSaveError: String
 )

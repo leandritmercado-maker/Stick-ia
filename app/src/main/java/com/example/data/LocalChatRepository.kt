@@ -46,14 +46,18 @@ class LocalChatRepository(private val database: AppDatabase) {
         sender: String,
         text: String,
         customReply: Boolean,
-        errorState: Boolean
+        errorState: Boolean,
+        mediaType: String? = null,
+        mediaPath: String? = null
     ): Result<Unit> = runCatching {
         chatMessageDao.insert(
             ChatMessageEntity(
                 sender = sender,
                 text = text,
                 customReply = customReply,
-                errorState = errorState
+                errorState = errorState,
+                mediaType = mediaType,
+                mediaPath = mediaPath
             )
         )
     }

@@ -18,7 +18,9 @@ data class ChatMessageEntity(
     val text: String,
     val customReply: Boolean = false,
     val errorState: Boolean = false,
-    val createdAtMillis: Long = System.currentTimeMillis()
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    val mediaType: String? = null,
+    val mediaPath: String? = null
 )
 
 data class CustomWord(
