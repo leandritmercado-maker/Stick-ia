@@ -60,10 +60,32 @@ jobs:
           echo "### Signing Fingerprint" >> "$GITHUB_STEP_SUMMARY"
           keytool -list -v -keystore debug.keystore -alias androiddebugkey -storepass android -keypass android | grep -E "SHA1:|SHA256:" >> "$GITHUB_STEP_SUMMARY" || true
 
+      - name: Restore or verify google-services.json
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ ! -f app/google-services.json ] && [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            echo "Restored app/google-services.json from GitHub Secret GOOGLE_SERVICES_JSON"
+          fi
+          if [ ! -f app/google-services.json ]; then
+            {
+              echo "### Falta app/google-services.json"
+              echo "GitHub no tiene el archivo \`app/google-services.json\` (por eso falta \`default_web_client_id\`)."
+              echo "Agrégalo como secreto llamado \`GOOGLE_SERVICES_JSON\` en **Settings → Secrets and variables → Actions** o súbelo en la carpeta \`app/\`."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Missing app/google-services.json. Add it as secret GOOGLE_SERVICES_JSON or commit it to app/."
+            exit 1
+          fi
+          if ! grep -q '"client_type": 3' app/google-services.json; then
+            echo "::warning::app/google-services.json does not contain OAuth client_type 3 (default_web_client_id may fail)."
+          fi
+
       - name: Build Debug APK
         run: |
           echo "### Build Diagnostics" >> "$GITHUB_STEP_SUMMARY"
           echo "- google-services.json present: $( [ -f app/google-services.json ] && echo yes || echo NO )" >> "$GITHUB_STEP_SUMMARY"
+          echo "- firebase_applet_config.xml present: $( [ -f app/src/main/res/values/firebase_applet_config.xml ] && echo yes || echo NO )" >> "$GITHUB_STEP_SUMMARY"
           echo "- debug.keystore present: $( [ -f debug.keystore ] && echo yes || echo NO )" >> "$GITHUB_STEP_SUMMARY"
           echo "- .env.example present: $( [ -f .env.example ] && echo yes || echo NO )" >> "$GITHUB_STEP_SUMMARY"
           echo "- gradlew present: $( [ -f gradlew ] && echo yes || echo NO )" >> "$GITHUB_STEP_SUMMARY"
