@@ -27,6 +27,7 @@ data class ChatMessage(
     val timestamp: String,
     val customReply: Boolean = false,
     val errorState: Boolean = false,
+    val appCheckError: Boolean = false,
     val retryPrompt: String? = null,
     val mediaType: String? = null,
     val mediaPath: String? = null
@@ -67,5 +68,7 @@ data class ChatUiStrings(
     val veoKeySaved: String,
     val veoKeyDeleted: String,
     val mediaSavedGallery: String,
-    val mediaSaveError: String
+    val mediaSaveError: String,
+    val appCheckTokenCopied: String,
+    val appCheckTokenActivated: String
 )

@@ -1,5 +1,8 @@
 package com.example.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -69,6 +72,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -86,6 +90,7 @@ import com.example.R
 import com.example.data.AppDatabase
 import com.example.data.LocalChatRepository
 import com.example.data.VeoPreferences
+import com.example.ui.components.AppCheckSetupDialog
 import com.example.ui.components.BotMessageBubble
 import com.example.ui.components.CrossedPencilScrewdriverIcon
 import com.example.ui.components.CustomWordsSheet
@@ -136,7 +141,9 @@ fun ChatScreen() {
                     veoKeySaved = app.getString(R.string.toast_veo_key_saved),
                     veoKeyDeleted = app.getString(R.string.toast_veo_key_deleted),
                     mediaSavedGallery = app.getString(R.string.toast_media_saved),
-                    mediaSaveError = app.getString(R.string.toast_media_save_error)
+                    mediaSaveError = app.getString(R.string.toast_media_save_error),
+                    appCheckTokenCopied = app.getString(R.string.toast_appcheck_copied),
+                    appCheckTokenActivated = app.getString(R.string.toast_appcheck_activated)
                 )
                 ChatViewModel(
                     appContext = app.applicationContext,
@@ -162,6 +169,10 @@ fun ChatScreen() {
     val maskedVeoKey by viewModel.maskedVeoKey.collectAsStateWithLifecycle()
     val veoAspectRatio by viewModel.veoAspectRatio.collectAsStateWithLifecycle()
     val veoUseFastModel by viewModel.veoUseFastModel.collectAsStateWithLifecycle()
+    val isAppCheckDialogOpen by viewModel.isAppCheckDialogOpen.collectAsStateWithLifecycle()
+    val localDebugToken by viewModel.localDebugToken.collectAsStateWithLifecycle()
+    val isLocalDebugTokenActive by viewModel.isLocalDebugTokenActive.collectAsStateWithLifecycle()
+    val context = LocalContext.current
 
     val customWords = (customWordsState as? UiState.Success)?.data.orEmpty()
     val persistedMessages = (messagesState as? UiState.Success)?.data.orEmpty()
@@ -384,6 +395,7 @@ fun ChatScreen() {
                                     BotMessageBubble(
                                         message = msg,
                                         onSaveMedia = viewModel::saveMediaToGallery,
+                                        onConfigureAppCheck = viewModel::openAppCheckDialog,
                                         modifier = Modifier.animateItem(
                                             fadeInSpec = spring(stiffness = Spring.StiffnessMediumLow)
                                         )
@@ -667,6 +679,21 @@ fun ChatScreen() {
                 onSaveKey = viewModel::saveVeoApiKey,
                 onClearKey = viewModel::clearVeoApiKey,
                 onDismiss = viewModel::closeVeoKeyDialog
+            )
+        }
+
+        if (isAppCheckDialogOpen) {
+            AppCheckSetupDialog(
+                debugToken = localDebugToken,
+                isEnabled = isLocalDebugTokenActive,
+                onCopyToken = { token ->
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    clipboard?.setPrimaryClip(ClipData.newPlainText("App Check Debug Token", token))
+                    viewModel.notifyTokenCopied()
+                },
+                onEnableToken = viewModel::activateLocalDebugToken,
+                onDisableToken = viewModel::deactivateLocalDebugToken,
+                onDismiss = viewModel::closeAppCheckDialog
             )
         }
     }

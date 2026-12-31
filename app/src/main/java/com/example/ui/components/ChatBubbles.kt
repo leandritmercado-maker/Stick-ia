@@ -35,6 +35,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -132,6 +133,7 @@ fun BotMessageBubble(
     message: ChatMessage,
     onRetry: (ChatMessage) -> Unit = {},
     onSaveMedia: (ChatMessage) -> Unit = {},
+    onConfigureAppCheck: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val bubbleShape = RoundedCornerShape(
@@ -195,6 +197,27 @@ fun BotMessageBubble(
                             },
                             lineHeight = 21.sp
                         )
+                    )
+                }
+            }
+
+            if (message.errorState && message.appCheckError) {
+                Spacer(modifier = Modifier.height(6.dp))
+                TextButton(
+                    onClick = onConfigureAppCheck,
+                    colors = ButtonDefaults.textButtonColors(contentColor = Sky400),
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                    modifier = Modifier.testTag("fix_appcheck_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Shield,
+                        contentDescription = stringResource(R.string.action_fix_appcheck),
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.action_fix_appcheck),
+                        style = MaterialTheme.typography.labelMedium
                     )
                 }
             }

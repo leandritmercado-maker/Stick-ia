@@ -66,6 +66,15 @@
     <string name="toast_media_saved">Guardado en tu galería</string>
     <string name="toast_media_save_error">No se pudo guardar en la galería</string>
     <string name="media_file_missing">Archivo no disponible</string>
+    <string name="action_fix_appcheck">Configurar App Check</string>
+    <string name="appcheck_dialog_title">Activar App Check en Firebase</string>
+    <string name="appcheck_dialog_steps">1. Copia el código de abajo.\n2. En Firebase → App Check → Apps → com.aistudio.estickia.bkvrqz → toca los 3 puntos (⋮) → Manage debug tokens → Add debug token.\n3. Pega el código y guarda.\n4. Toca \"Activar\", cierra la app por completo y vuélvela a abrir.</string>
+    <string name="action_copy_token">Copiar código</string>
+    <string name="action_activate_token">Activar</string>
+    <string name="action_use_recaptcha_again">Volver a usar reCAPTCHA</string>
+    <string name="appcheck_active_hint">Token local activado. Cierra y abre la app para aplicarlo.</string>
+    <string name="toast_appcheck_copied">Código copiado</string>
+    <string name="toast_appcheck_activated">Listo: cierra y abre la app</string>
     <string name="auth_headline">Tu asistente IA en la nube</string>
     <string name="auth_description">Inicia sesión con Google para guardar y sincronizar tu historial y tus palabras personalizadas de estick ia de forma segura.</string>
     <string name="auth_google_button">Continuar con Google</string>

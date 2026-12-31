@@ -12,6 +12,11 @@ import com.example.data.LocalChatRepository
 import com.example.data.MediaStorageHelper
 import com.example.data.VeoPreferences
 import com.example.data.VeoVideoRepository
+import com.example.disableLocalDebugToken
+import com.example.getAppCheckDiagnosticReason
+import com.example.getOrCreateLocalDebugToken
+import com.example.isLocalDebugTokenEnabled
+import com.example.saveAndEnableLocalDebugToken
 import com.google.firebase.ai.type.Content
 import com.google.firebase.ai.type.QuotaExceededException
 import com.google.firebase.ai.type.content
@@ -90,6 +95,8 @@ class ChatViewModel(
                         val senderEnum = MessageSender.entries.firstOrNull {
                             it.name == record.sender
                         } ?: MessageSender.BOT
+                        val isAppCheckErr = record.errorState &&
+                            record.text.contains("app check", ignoreCase = true)
                         ChatMessage(
                             id = record.id.toString(),
                             sender = senderEnum,
@@ -97,6 +104,7 @@ class ChatViewModel(
                             timestamp = timeFormatter.format(Date(record.createdAtMillis)),
                             customReply = record.customReply,
                             errorState = record.errorState,
+                            appCheckError = isAppCheckErr,
                             mediaType = record.mediaType,
                             mediaPath = record.mediaPath
                         )
@@ -150,6 +158,15 @@ class ChatViewModel(
     private val _veoUseFastModel = MutableStateFlow(veoPrefs.useFastModel())
     val veoUseFastModel: StateFlow<Boolean> = _veoUseFastModel.asStateFlow()
 
+    private val _isAppCheckDialogOpen = MutableStateFlow(false)
+    val isAppCheckDialogOpen: StateFlow<Boolean> = _isAppCheckDialogOpen.asStateFlow()
+
+    private val _localDebugToken = MutableStateFlow(getOrCreateLocalDebugToken(appContext))
+    val localDebugToken: StateFlow<String> = _localDebugToken.asStateFlow()
+
+    private val _isLocalDebugTokenActive = MutableStateFlow(isLocalDebugTokenEnabled(appContext))
+    val isLocalDebugTokenActive: StateFlow<Boolean> = _isLocalDebugTokenActive.asStateFlow()
+
     private fun currentTime(): String = timeFormatter.format(Date())
 
     private fun maskApiKey(key: String): String {
@@ -175,6 +192,31 @@ class ChatViewModel(
 
     fun closeVeoKeyDialog() {
         _isVeoKeyDialogOpen.value = false
+    }
+
+    fun openAppCheckDialog() {
+        _localDebugToken.value = getOrCreateLocalDebugToken(appContext)
+        _isLocalDebugTokenActive.value = isLocalDebugTokenEnabled(appContext)
+        _isAppCheckDialogOpen.value = true
+    }
+
+    fun closeAppCheckDialog() {
+        _isAppCheckDialogOpen.value = false
+    }
+
+    fun activateLocalDebugToken(token: String) {
+        saveAndEnableLocalDebugToken(appContext, token)
+        _isLocalDebugTokenActive.value = true
+        showToast(strings.appCheckTokenActivated, ToastType.SUCCESS)
+    }
+
+    fun deactivateLocalDebugToken() {
+        disableLocalDebugToken(appContext)
+        _isLocalDebugTokenActive.value = false
+    }
+
+    fun notifyTokenCopied() {
+        showToast(strings.appCheckTokenCopied, ToastType.SUCCESS)
     }
 
     fun saveVeoApiKey(key: String) {
@@ -370,8 +412,14 @@ class ChatViewModel(
                 Log.e(TAG, "Gemini streaming failed", e)
                 _isTypingIndicatorVisible.value = false
                 _streamingMessage.value = null
-                val detail = e.localizedMessage?.takeIf { it.isNotBlank() }
+                val base = e.localizedMessage?.takeIf { it.isNotBlank() }
                     ?: strings.connectionError
+                val detail = if (base.contains("app check", ignoreCase = true)) {
+                    val diag = getAppCheckDiagnosticReason()
+                    if (!diag.isNullOrBlank()) "$base\n($diag)" else base
+                } else {
+                    base
+                }
                 repository.addMessage(
                     sender = MessageSender.BOT.name,
                     text = detail,
@@ -439,9 +487,16 @@ class ChatViewModel(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Image generation failed", e)
+                val base = e.localizedMessage?.takeIf { it.isNotBlank() } ?: strings.connectionError
+                val detail = if (base.contains("app check", ignoreCase = true)) {
+                    val diag = getAppCheckDiagnosticReason()
+                    if (!diag.isNullOrBlank()) "$base\n($diag)" else base
+                } else {
+                    base
+                }
                 repository.addMessage(
                     sender = MessageSender.BOT.name,
-                    text = e.localizedMessage?.takeIf { it.isNotBlank() } ?: strings.connectionError,
+                    text = detail,
                     customReply = false,
                     errorState = true
                 )
