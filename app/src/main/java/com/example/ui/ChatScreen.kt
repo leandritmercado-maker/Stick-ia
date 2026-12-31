@@ -35,7 +35,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -79,7 +78,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.R
-import com.example.data.FirestoreRepository
+import com.example.data.AppDatabase
+import com.example.data.LocalChatRepository
 import com.example.ui.components.BotMessageBubble
 import com.example.ui.components.CrossedPencilScrewdriverIcon
 import com.example.ui.components.CustomWordsSheet
@@ -96,22 +96,16 @@ import com.example.ui.theme.Slate700
 import com.example.ui.theme.Slate800
 import com.example.ui.theme.Slate900Glass
 import com.example.ui.theme.Slate950
-import com.google.firebase.firestore.FirebaseFirestore
 
 @Composable
-fun ChatScreen(
-    currentUserId: String,
-    onSignOut: () -> Unit
-) {
+fun ChatScreen() {
     val viewModel: ChatViewModel = viewModel(
-        key = currentUserId,
         factory = viewModelFactory {
             initializer {
                 val app = checkNotNull(this[APPLICATION_KEY]) {
                     "APPLICATION_KEY missing from CreationExtras"
                 }
-                val databaseId = app.getString(R.string.firestore_database_id)
-                val db = FirebaseFirestore.getInstance(databaseId)
+                val db = AppDatabase.getInstance(app)
                 val strings = ChatUiStrings(
                     welcomeMessage = app.getString(R.string.welcome_message),
                     wordSaved = app.getString(R.string.toast_word_saved),
@@ -126,8 +120,7 @@ fun ChatScreen(
                     connectionError = app.getString(R.string.toast_connection_error)
                 )
                 ChatViewModel(
-                    repository = FirestoreRepository(db),
-                    currentUserId = currentUserId,
+                    repository = LocalChatRepository(db),
                     strings = strings
                 )
             }
@@ -271,18 +264,6 @@ fun ChatScreen(
                                 Icon(
                                     imageVector = Icons.Outlined.DeleteOutline,
                                     contentDescription = stringResource(R.string.action_clear_chat),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-
-                            IconButton(
-                                onClick = onSignOut,
-                                modifier = Modifier.testTag("sign_out_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.Logout,
-                                    contentDescription = stringResource(R.string.action_sign_out),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(20.dp)
                                 )

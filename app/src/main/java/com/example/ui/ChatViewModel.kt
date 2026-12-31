@@ -3,13 +3,12 @@ package com.example.ui
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.data.ChatMessageRecord
+import com.example.data.ChatMessageEntity
 import com.example.data.CustomWord
-import com.example.data.FirestoreRepository
 import com.example.data.GeminiChatRepository
+import com.example.data.LocalChatRepository
 import com.google.firebase.ai.type.Content
 import com.google.firebase.ai.type.content
-import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
@@ -32,8 +31,7 @@ private const val TAG = "ChatViewModel"
 private const val STOP_TIMEOUT_MILLIS = 5_000L
 
 class ChatViewModel(
-    private val repository: FirestoreRepository,
-    private val currentUserId: String,
+    private val repository: LocalChatRepository,
     private val strings: ChatUiStrings
 ) : ViewModel() {
 
@@ -46,16 +44,12 @@ class ChatViewModel(
     private var hasSeededWelcome = false
 
     val customWordsState: StateFlow<UiState<List<CustomWord>>> =
-        repository.observeCustomWords(currentUserId)
+        repository.observeCustomWords()
             .map<List<CustomWord>, UiState<List<CustomWord>>> { UiState.Success(it) }
             .catch { error ->
-                val firestoreError = generateSequence(error) { it.cause }
-                    .filterIsInstance<FirebaseFirestoreException>()
-                    .firstOrNull()
-                if (firestoreError == null && error is CancellationException) throw error
-                val rootError = firestoreError ?: error
-                Log.w(TAG, "Error observing custom words", rootError)
-                emit(UiState.Error(rootError.message ?: strings.syncError))
+                if (error is CancellationException) throw error
+                Log.w(TAG, "Error observing local custom words", error)
+                emit(UiState.Error(error.message ?: strings.syncError))
             }
             .stateIn(
                 scope = viewModelScope,
@@ -64,7 +58,7 @@ class ChatViewModel(
             )
 
     val messagesState: StateFlow<UiState<List<ChatMessage>>> =
-        repository.observeMessages(currentUserId)
+        repository.observeMessages()
             .onEach { records ->
                 if (records.isEmpty() && !hasSeededWelcome) {
                     hasSeededWelcome = true
@@ -80,18 +74,17 @@ class ChatViewModel(
                     hasSeededWelcome = true
                 }
             }
-            .map<List<ChatMessageRecord>, UiState<List<ChatMessage>>> { records ->
+            .map<List<ChatMessageEntity>, UiState<List<ChatMessage>>> { records ->
                 UiState.Success(
                     records.map { record ->
                         val senderEnum = MessageSender.entries.firstOrNull {
                             it.name == record.sender
                         } ?: MessageSender.BOT
-                        val date = record.createdAt?.toDate() ?: Date()
                         ChatMessage(
-                            id = record.id,
+                            id = record.id.toString(),
                             sender = senderEnum,
                             text = record.text,
-                            timestamp = timeFormatter.format(date),
+                            timestamp = timeFormatter.format(Date(record.createdAtMillis)),
                             customReply = record.customReply,
                             errorState = record.errorState
                         )
@@ -99,13 +92,9 @@ class ChatViewModel(
                 )
             }
             .catch { error ->
-                val firestoreError = generateSequence(error) { it.cause }
-                    .filterIsInstance<FirebaseFirestoreException>()
-                    .firstOrNull()
-                if (firestoreError == null && error is CancellationException) throw error
-                val rootError = firestoreError ?: error
-                Log.w(TAG, "Error observing messages", rootError)
-                emit(UiState.Error(rootError.message ?: strings.syncError))
+                if (error is CancellationException) throw error
+                Log.w(TAG, "Error observing local messages", error)
+                emit(UiState.Error(error.message ?: strings.syncError))
             }
             .stateIn(
                 scope = viewModelScope,
@@ -145,11 +134,11 @@ class ChatViewModel(
             showToast(strings.fillBothFields, ToastType.WARNING)
             return false
         }
-        if (cleanKeyword.length > FirestoreRepository.MAX_KEYWORD_LEN) {
+        if (cleanKeyword.length > LocalChatRepository.MAX_KEYWORD_LEN) {
             showToast(strings.keywordTooLong, ToastType.WARNING)
             return false
         }
-        if (cleanReply.length > FirestoreRepository.MAX_REPLY_LEN) {
+        if (cleanReply.length > LocalChatRepository.MAX_REPLY_LEN) {
             showToast(strings.replyTooLong, ToastType.WARNING)
             return false
         }
@@ -208,7 +197,6 @@ class ChatViewModel(
         _isTypingIndicatorVisible.value = true
 
         generationJob = viewModelScope.launch {
-            // Persist user message to Firestore first
             repository.addMessage(
                 sender = MessageSender.USER.name,
                 text = text,

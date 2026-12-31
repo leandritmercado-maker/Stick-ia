@@ -10,7 +10,7 @@
     <string name="action_send">Enviar mensaje</string>
     <string name="action_retry">Reintentar</string>
     <string name="input_placeholder">Pregúntame lo que quieras…</string>
-    <string name="custom_modal_subtitle">Sincronizadas en la nube · Prioridad sobre la IA</string>
+    <string name="custom_modal_subtitle">Guardadas en tu dispositivo · Prioridad sobre la IA</string>
     <string name="custom_keyword_label">Palabra o frase clave</string>
     <string name="custom_keyword_placeholder">Ej: quien es tu creador</string>
     <string name="custom_reply_label">Respuesta personalizada de la IA</string>
@@ -29,7 +29,7 @@
     <string name="toast_fill_both_fields">Completa ambos campos</string>
     <string name="toast_keyword_too_long">La palabra clave no puede superar 160 caracteres</string>
     <string name="toast_reply_too_long">La respuesta no puede superar 2000 caracteres</string>
-    <string name="toast_sync_error">No se pudo sincronizar con la nube</string>
+    <string name="toast_sync_error">No se pudo guardar en tu dispositivo</string>
     <string name="toast_empty_error">No pude generar una respuesta en este momento. Intenta de nuevo.</string>
     <string name="toast_timeout_error">La respuesta tardó demasiado. Inténtalo de nuevo.</string>
     <string name="toast_connection_error">Hubo un problema al conectar con mi motor de IA. Revisa tu conexión e inténtalo de nuevo.</string>
