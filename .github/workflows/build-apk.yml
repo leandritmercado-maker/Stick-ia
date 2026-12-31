@@ -22,16 +22,23 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Accept Android SDK licenses
+      - name: Prepare Android SDK 37
         run: |
           SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
           echo "Using Android SDK at: $SDK_DIR"
           SDKMGR="$(command -v sdkmanager || find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
           if [ -n "$SDKMGR" ]; then
             yes | "$SDKMGR" --licenses > /dev/null 2>&1 || true
-          else
-            echo "sdkmanager not found on PATH; skipping license prompt"
+            "$SDKMGR" --install "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" || \
+              "$SDKMGR" --channel=1 --install "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" || \
+              "$SDKMGR" --install "platform-tools" "platforms;android-37" "build-tools;37.0.0" || true
           fi
+          echo "Installed platforms:"
+          ls "$SDK_DIR/platforms" || true
+          echo "Installed build-tools:"
+          ls "$SDK_DIR/build-tools" || true
 
       - name: Restore or create debug keystore
         run: |
@@ -50,13 +57,32 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
             echo "Generated new debug.keystore"
           fi
-          echo "### Signing SHA-1" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Signing Fingerprint" >> "$GITHUB_STEP_SUMMARY"
           keytool -list -v -keystore debug.keystore -alias androiddebugkey -storepass android -keypass android | grep -E "SHA1:|SHA256:" >> "$GITHUB_STEP_SUMMARY" || true
 
       - name: Build Debug APK
         run: |
+          echo "### Build Diagnostics" >> "$GITHUB_STEP_SUMMARY"
+          echo "- google-services.json present: $( [ -f app/google-services.json ] && echo yes || echo NO )" >> "$GITHUB_STEP_SUMMARY"
+          echo "- debug.keystore present: $( [ -f debug.keystore ] && echo yes || echo NO )" >> "$GITHUB_STEP_SUMMARY"
+          echo "- .env.example present: $( [ -f .env.example ] && echo yes || echo NO )" >> "$GITHUB_STEP_SUMMARY"
+          echo "- gradlew present: $( [ -f gradlew ] && echo yes || echo NO )" >> "$GITHUB_STEP_SUMMARY"
           chmod +x gradlew
-          ./gradlew :app:assembleDebug --no-daemon --stacktrace
+          set +e
+          ./gradlew :app:assembleDebug --no-daemon --console=plain > gradle-build.log 2>&1
+          EXIT_CODE=$?
+          set -e
+          cat gradle-build.log
+          if [ $EXIT_CODE -ne 0 ]; then
+            echo "### Build Error Details" >> "$GITHUB_STEP_SUMMARY"
+            echo '```text' >> "$GITHUB_STEP_SUMMARY"
+            grep -n -E "^FAILURE:|\* What went wrong:|Caused by:|^> |^e: " gradle-build.log | head -n 45 >> "$GITHUB_STEP_SUMMARY" || true
+            echo "--- LAST 35 LINES ---" >> "$GITHUB_STEP_SUMMARY"
+            tail -n 35 gradle-build.log >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            exit $EXIT_CODE
+          fi
+          echo "### Result: APK built successfully!" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v7
